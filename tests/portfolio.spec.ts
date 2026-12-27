@@ -153,7 +153,12 @@ test('desktop has accessible structure, social links and persistent Korean/Engli
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	await expect(page.getByRole('link', { name: 'Scroll down', exact: true })).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('I make things');
-	await expect(page.getByRole('heading', { name: "Where I've been", exact: true })).toBeVisible();
+	await expect(page.locator('section h2')).toHaveText([
+		"Where I've been",
+		"What I've built",
+		'Open source',
+		'Awards'
+	]);
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	await expect(page.getByRole('button', { name: 'English', exact: true })).toHaveAttribute(
@@ -163,7 +168,7 @@ test('desktop has accessible structure, social links and persistent Korean/Engli
 
 	await page.getByRole('button', { name: '한국어', exact: true }).click();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-	await expect(page.getByRole('heading', { name: '다닌 곳', exact: true })).toBeVisible();
+	await expect(page.locator('section h2')).toHaveText(['지나온 길', '만든 것', '오픈소스', '수상']);
 	await expectNoHorizontalOverflow(page);
 });
 
