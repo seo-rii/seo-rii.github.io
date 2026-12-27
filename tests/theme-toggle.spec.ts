@@ -111,7 +111,7 @@ async function expectReadingState(page: Page, paused: boolean) {
 	await expect(page.locator('.snow-background')).toHaveAttribute('data-paused', String(paused));
 	await expect(page.locator('.snow-toggle')).toHaveAttribute('aria-pressed', String(paused));
 	await expect(page.locator('.snow-host')).toHaveAttribute('data-running', String(!paused));
-	expect(await page.evaluate(() => window.scrollY)).toBe(1);
+	expect(await page.evaluate(() => window.scrollY)).toBe(paused ? 1 : page.viewportSize()!.height);
 	await expect(page.locator('.snow-host canvas')).toHaveCount(1);
 	await expect(page.locator('.snow-host canvas')).toHaveAttribute('data-theme-probe', 'preserved');
 }
@@ -130,7 +130,7 @@ for (const target of ['production', 'standalone'] as const) {
 		await expectTheme(page, 'dark');
 		expect(await page.evaluate(() => localStorage.getItem('seorii-theme'))).toBeNull();
 
-		await page.evaluate(() => window.scrollTo({ top: 1, behavior: 'instant' }));
+		await page.evaluate(() => window.scrollTo({ top: innerHeight, behavior: 'instant' }));
 		await settleCanvas(page);
 		await page.locator('.snow-host canvas').evaluate((canvas) => {
 			canvas.setAttribute('data-theme-probe', 'preserved');
@@ -153,7 +153,8 @@ for (const target of ['production', 'standalone'] as const) {
 		await expectTheme(page, 'dark');
 
 		await page.locator('.snow-toggle').dispatchEvent('click');
-		// Keep the header visible while retaining the below-top reading amount.
+		await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'false');
+		// Return to the header while the paused scene holds its reading density.
 		await page.evaluate(() => window.scrollTo({ top: 1, behavior: 'instant' }));
 		await settleCanvas(page);
 		const pausedBuffer = await canvasState(page);
