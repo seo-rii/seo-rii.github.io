@@ -504,13 +504,25 @@ void main(){
   let watercolorDrift;
   rebuildWatercolor();
   const [paper,pg]=surface();
+  let paperPattern;
   function rebuildPaper(){
     paper.width=W;paper.height=renderHeight;const pr=rng(1024),pixels=pg.createImageData(W,renderHeight);
     for(let i=0;i<pixels.data.length;i+=4){const v=pr()<.11?249+Math.floor(pr()*6):255;pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v;pixels.data[i+3]=255;}
     pg.putImageData(pixels,0,0);pg.strokeStyle='rgba(45,48,50,.026)';pg.lineWidth=.45;
     for(let i=0;i<2500*renderHeight/560;i++){const x=pr()*W,y=pr()*renderHeight;pg.beginPath();pg.moveTo(x,y);pg.lineTo(x+pr()*3,y+(pr()-.5)*1.3);pg.stroke();}
+    paperPattern=sceneContext.createPattern(paper,'repeat-y');
   }
   rememberAsset(paper,rebuildPaper);
+  function drawPaper(context){
+    context.globalCompositeOperation='multiply';context.globalAlpha=.5;
+    if(isBufferedScroll()&&paperPattern){
+      // Repeat the paper vertically so reanchoring reveals more of the same texture.
+      const phase=scrollCloudY%paper.height;
+      context.save();context.translate(0,renderTop+phase);context.fillStyle=paperPattern;
+      context.fillRect(0,-phase,W,renderHeight);context.restore();
+    }else context.drawImage(paper,0,renderTop);
+    context.globalCompositeOperation='source-over';context.globalAlpha=1;
+  }
   const atlas=[];
   for(let k=0;k<16;k++){
     const [c,g]=surface(96,96);rememberAsset(c,()=>{const r=rng(200+k*113);let points=[];
@@ -2177,8 +2189,7 @@ function compactSpriteBasis(p,motion){
     }
     lastSnowFrame=snowFrame;
     ctx=sceneContext;ctx.setTransform(scale,0,0,scale,0,-renderTop*scale);ctx.globalAlpha=1;ctx.drawImage(colorSnow(snowFrame),0,renderTop,W,renderHeight);
-    ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.5;ctx.drawImage(paper,0,renderTop);
-    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+    drawPaper(ctx);
     if(mix>0){
       historyContext.setTransform(1,0,0,1,0,0);historyContext.clearRect(0,0,history.width,history.height);historyContext.drawImage(snow,0,0);
       historyValid=true;historyTime=elapsed;
@@ -2268,10 +2279,17 @@ function compactSpriteBasis(p,motion){
     output.restore();
     if(appearance.grain>0){
       output.save();
-      if(settings.smoothGrain){output.setTransform(1,0,0,1,0,0);output.fillStyle=blendedGrain(frameTime);}
-      else{output.setTransform(1,0,0,1,Math.floor(r()*128)-128,Math.floor(r()*128)-128);output.fillStyle=grainFrames[Math.floor(r()*grainFrames.length)];}
+      // The same bounded pan that moves the clouds also moves the grain tile.
+      // Keep its time and seed independent of scroll, including while paused.
+      let x=0,y=isBufferedScroll()?(scrollCloudY*scale)%128:0;
+      if(settings.smoothGrain)output.fillStyle=blendedGrain(frameTime);
+      else{
+        x=Math.floor(r()*128)-128;y+=Math.floor(r()*128)-128;
+        output.fillStyle=grainFrames[Math.floor(r()*grainFrames.length)];
+      }
+      output.setTransform(1,0,0,1,x,y);
       output.globalCompositeOperation='hard-light';output.globalAlpha=appearance.grain;
-      output.fillRect(0,0,canvas.width+256,canvas.height+256);output.restore();
+      output.fillRect(-x,-y,canvas.width,canvas.height);output.restore();
     }
     output.globalAlpha=1;output.globalCompositeOperation='source-over';
   }
@@ -2293,8 +2311,7 @@ function compactSpriteBasis(p,motion){
       backgroundCaptureCount++;
       ctx=sceneContext;ctx.setTransform(scale,0,0,scale,0,-renderTop*scale);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
       ctx.drawImage(backgroundFrame,0,renderTop,W,renderHeight);ctx.drawImage(colorSnow(lastSnowFrame),0,renderTop,W,renderHeight);
-      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.5;ctx.drawImage(paper,0,renderTop);
-      ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+      drawPaper(ctx);
       if(settings.renderer!=='particles'&&(settings.finish==='diffusion'||settings.finish==='combined')&&settings.diffusion>0)shaderFinish.apply('lens',scene,sceneContext,heldPhase);
       presentFrame(looks[settings.look],frameTime,frameSeed);
     }finally{

@@ -34,8 +34,8 @@ resume absorb pending native movement before reanchoring the photograph.
 Buffered camera movement is a uniform 1:1 screen-space pan for the complete
 photograph. Both `camera` and `cameraSame` follow native page movement, and the
 legacy camera/cloud strength settings and individual parallax factors are not
-used. Large page jumps are absorbed into the next framing instead of being
-discarded. With `aspectMode: 'fixed'`, `scrollMode: 'speed'`, or `scrollWind: false`,
+used. Large page jumps carry the visible pan into the next framing. With
+`aspectMode: 'fixed'`, `scrollMode: 'speed'`, or `scrollWind: false`,
 buffered mode falls back to capture behavior and reports zero padding. Switching
 from auto to fixed restores the original canvas sizing and foreground position.
 The legacy `display` and `capture` modes retain their scroll strengths,
@@ -66,9 +66,11 @@ clipped native scroll layer moves between captures.
 The buffer follows small scrolls immediately at 1:1. Once the native holder
 reaches its reserve edge, the next capture applies only that visible movement,
 using its last presented anchor as the reference. Excess travel is discarded
-rather than jumping at recapture or building a delayed catch-up queue. Snow
-and watercolor use the same bounded displacement, including direction changes
-before the next capture. This keeps the existing raster dimensions, particle
+rather than jumping at recapture or building a delayed catch-up queue. Snow,
+watercolor, film grain and paper texture all use the same bounded displacement,
+including direction changes before the next capture. The repeating textures
+cover the full buffer and film grain retains its capture time and seed when
+scrolling while paused. This keeps the existing raster dimensions, particle
 reservoir and capture budget for both running and paused scenes.
 Only `snowAmount` changes with scrolling:
 100% at the top of the document and 25% below it. The engine
