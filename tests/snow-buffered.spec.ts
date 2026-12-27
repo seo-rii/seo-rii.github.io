@@ -413,6 +413,102 @@ test('large scroll bursts reanchor the already visible held scene without a catc
 	expect(afterSmall.layerTimes).toEqual(held.diagnostics.layerTimes);
 });
 
+test('paused film grain and paper follow the visible scroll travel when the reserve refills', async ({
+	page
+}) => {
+	await mountScene(page);
+	const result = await page.evaluate(() => {
+		const scene = (window as HarnessWindow).bufferedScene;
+		const contextPrototype = CanvasRenderingContext2D.prototype;
+		const fillRect = contextPrototype.fillRect;
+		type TextureFill = { originY: number; top: number; bottom: number };
+		let grain: TextureFill | undefined;
+		let paper: TextureFill | undefined;
+		contextPrototype.fillRect = function (this: CanvasRenderingContext2D, x, y, width, height) {
+			if (this.fillStyle instanceof CanvasPattern) {
+				const transform = this.getTransform();
+				const fill = {
+					originY: transform.f,
+					top: transform.transformPoint({ x, y }).y,
+					bottom: transform.transformPoint({ x, y: y + height }).y
+				};
+				if (this.globalCompositeOperation === 'hard-light') grain = fill;
+				if (this.globalCompositeOperation === 'multiply' && this.globalAlpha === 0.5) paper = fill;
+			}
+			fillRect.call(this, x, y, width, height);
+		};
+
+		function sample() {
+			if (!grain) throw new Error('Expected a film grain fill');
+			const { scroll, time, logicalWidth, logicalHeight } = scene.read();
+			return {
+				grain,
+				paper,
+				cloudY: scroll.backgroundOffset,
+				time,
+				logicalWidth,
+				logicalHeight,
+				geometry: scene.geometry(),
+				frame: scene.presentation()
+			};
+		}
+
+		try {
+			scene.api.setPaused(true);
+			scene.api.update({ film: 0.7, vintageMix: 0.59, smoothGrain: true });
+			return [true, false].map((smoothGrain) => {
+				scene.api.update({ smoothGrain });
+				return [[8], [4000, 2200, 3600], [0, 900, 0]].map((positions) => {
+					const before = sample();
+					for (const top of positions) scene.input(top - scrollY);
+					const visible = scene.geometry();
+					for (let frame = 0; frame < 6; frame++) scene.frame();
+					return { before, visible, after: sample(), scrollTop: positions.at(-1) };
+				});
+			});
+		} finally {
+			contextPrototype.fillRect = fillRect;
+		}
+	});
+
+	function phaseError(actual: number, expected: number, period: number) {
+		const difference = actual - expected;
+		return difference - Math.round(difference / period) * period;
+	}
+
+	for (const [mode, steps] of result.entries()) {
+		for (const [step, { before, visible, after, scrollTop }] of steps.entries()) {
+			const backingScale = after.geometry.backingWidth / after.logicalWidth;
+			const cloudTravel = (after.cloudY - before.cloudY) * backingScale;
+			const nativeTravel =
+				((visible.y - before.geometry.y) * after.geometry.backingWidth) / after.geometry.width;
+			expect(cloudTravel).toBeCloseTo(nativeTravel, 1);
+			if (step === 2) expect(cloudTravel).toBeGreaterThan(0);
+			else expect(cloudTravel).toBeLessThan(0);
+			expect(after.frame).toMatchObject({ paused: true, scrollTop });
+			expect(after.time).toBe(before.time);
+			const description = `${mode === 0 ? 'Smooth' : 'Seeded'} grain at scroll step ${step + 1}`;
+			expect(
+				phaseError(after.grain.originY - before.grain.originY, cloudTravel, 128),
+				description
+			).toBeCloseTo(0, 3);
+			// Canvas stores parts of its transform as single-precision values.
+			expect(after.grain.top).toBeLessThanOrEqual(0.001);
+			expect(after.grain.bottom).toBeGreaterThanOrEqual(after.geometry.backingHeight - 0.001);
+
+			if (!before.paper || !after.paper) throw new Error('Expected a paper texture fill');
+			const logicalPadding = (after.frame.padding * after.logicalWidth) / after.geometry.width;
+			const paperPeriod = (after.logicalHeight + logicalPadding * 2) * backingScale;
+			expect(
+				phaseError(after.paper.originY - before.paper.originY, cloudTravel, paperPeriod),
+				`Paper at scroll step ${step + 1}`
+			).toBeCloseTo(0, 3);
+			expect(after.paper.top).toBeLessThanOrEqual(0.5);
+			expect(after.paper.bottom).toBeGreaterThanOrEqual(after.geometry.backingHeight - 0.5);
+		}
+	}
+});
+
 test('switching scroll containers starts bounded travel from the new scroll origin', async ({
 	page
 }) => {

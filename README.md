@@ -56,7 +56,9 @@ request links to the downloadable artifact in this directory.
   Scrolling therefore responds without a full redraw or a JavaScript animation
   frame. Within the cache, the whole picture moves at the document's 1:1 rate;
   larger bursts move the decorative background by the available reserve.
-  Individual snow depths and clouds keep their ordinary animated motion.
+  The film grain and paper texture follow the same visible displacement when
+  the next capture replenishes the margin. Snow, clouds, and film grain keep
+  their ordinary animation timing.
   `scrollBlur: 0` avoids expensive speed-dependent exposure while preserving
   the preset's normal falling-snow blur.
 - Snow density starts at 100% and drops in four equal steps. At 25, 50, 75,
