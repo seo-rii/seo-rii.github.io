@@ -24,12 +24,14 @@ async function expectSnowReady(page: Page) {
 	await expect(page.locator('.snow-host canvas')).toBeVisible();
 }
 
-async function expectSnowAmount(page: Page, amount: '1' | '0.25') {
-	await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', amount);
-	// The engine's text output reflects its setting exactly. Its range input has
-	// step=10, so the hidden range input can round an intermediate percentage.
+async function expectSnowAmount(page: Page, amount: number) {
+	await expect(page.locator('.snow-background')).toHaveAttribute(
+		'data-snow-amount',
+		String(amount)
+	);
+	// The engine displays whole percentages. The hidden range input rounds to tens.
 	await expect(page.locator('.snow-host [data-control="snowAmount-value"]')).toHaveText(
-		amount === '1' ? '100%' : '25%'
+		`${Math.round(amount * 100)}%`
 	);
 }
 
@@ -173,22 +175,57 @@ test('desktop has accessible structure, social links and persistent Korean/Engli
 	await expectNoHorizontalOverflow(page);
 });
 
-test('leaving the top reduces snow, the hero symbol scrolls away, and section anchors work', async ({
+test('snow drops in four steps over 100lvh and follows the same thresholds on the way back', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/');
+	await expectSnowReady(page);
+
+	for (const [top, amount] of [
+		[199, 1],
+		[200, 0.8125],
+		[399, 0.8125],
+		[400, 0.625],
+		[599, 0.625],
+		[600, 0.4375],
+		[799, 0.4375],
+		[800, 0.25],
+		[1200, 0.25],
+		[799, 0.4375],
+		[599, 0.625],
+		[399, 0.8125],
+		[199, 1]
+	]) {
+		await page.evaluate(async (top) => {
+			window.scrollTo({ top, behavior: 'instant' });
+			// Wait for scroll handlers even when the expected amount stays the same.
+			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		}, top);
+		await expectSnowAmount(page, amount);
+	}
+
+	// Re-evaluate the same scroll position when the large viewport itself changes.
+	await page.setViewportSize({ width: 390, height: 700 });
+	await expectSnowAmount(page, 0.8125);
+});
+
+test('small scrolls keep full snow, the hero symbol scrolls away, and section anchors work', async ({
 	page
 }) => {
 	await page.goto('/');
 	await expectSnowReady(page);
-	await expectSnowAmount(page, '1');
+	await expectSnowAmount(page, 1);
 	await expect(page.locator('.snow-host [data-control="scrollMode"]')).toHaveValue('camera');
 	await expect(page.locator('.snow-host [data-control="scrollBlur"]')).toHaveValue('0');
 	await expect(page.getByRole('img', { name: 'seorii 눈송이 심볼' })).toBeInViewport();
 
 	await page.evaluate(() => window.scrollTo({ top: 1, behavior: 'instant' }));
-	await expectSnowAmount(page, '0.25');
+	await expectSnowAmount(page, 1);
 	await page.evaluate(() =>
 		window.scrollTo({ top: window.innerHeight + 100, behavior: 'instant' })
 	);
-	await expectSnowAmount(page, '0.25');
+	await expectSnowAmount(page, 0.25);
 	await expect(page.locator('.hero-symbol img')).not.toBeInViewport();
 	await expect
 		.poll(() =>
@@ -205,18 +242,18 @@ test('leaving the top reduces snow, the hero symbol scrolls away, and section an
 		.toBe(true);
 
 	await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-	await expectSnowAmount(page, '1');
+	await expectSnowAmount(page, 1);
 	await expect(page.locator('.hero-symbol img')).toBeInViewport();
 	await page.getByRole('link', { name: /만든 것 둘러보기/ }).click();
 	await expect(page).toHaveURL(/#projects$/);
 	await expect(page.locator('#projects h2')).toBeInViewport();
-	await expectSnowAmount(page, '0.25');
+	await expectSnowAmount(page, 0.25);
 	for (const id of ['about', 'projects', 'opensource', 'awards']) {
 		await expect(page.locator(`section#${id}`)).toHaveCount(1);
 	}
 	await page.locator('.back-top').click();
 	await expect(page).toHaveURL(/#top$/);
-	await expectSnowAmount(page, '1');
+	await expectSnowAmount(page, 1);
 });
 
 test('pause freezes the actual canvas and resume restarts animation', async ({ page }) => {
@@ -289,7 +326,7 @@ for (const width of [320, 390]) {
 			}
 			await page.locator('#projects h2').scrollIntoViewIfNeeded();
 			await expectNoHorizontalOverflow(page);
-			await expectSnowAmount(page, '1');
+			await expectSnowAmount(page, 1);
 		}
 	});
 }
@@ -388,8 +425,8 @@ test.describe('mobile snow viewport', () => {
 			await page.setViewportSize({ width: 390, height: 690 });
 			await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'true');
 			await expect(page.locator('.snow-surface')).toHaveCSS('height', '690px');
+			// 200px crosses 25% of 690px, but stays below 25% of 844px (100lvh).
 			await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
-			await expectSnowAmount(page, '0.25');
 			await expect
 				.poll(() =>
 					page.locator('.snow-anchor').evaluate((element) => {
@@ -397,6 +434,7 @@ test.describe('mobile snow viewport', () => {
 					})
 				)
 				.toBe(true);
+			await expectSnowAmount(page, 1);
 			const transported = await canvas.evaluate((element) => {
 				const tracked = element as TrackedCanvas;
 				const before = tracked.getBoundingClientRect().y;
@@ -473,12 +511,12 @@ test.describe('system color scheme', () => {
 				const surface = element as HTMLCanvasElement;
 				return { width: surface.width, height: surface.height };
 			});
-			await page.evaluate(() => window.scrollTo({ top: 1, behavior: 'instant' }));
-			await expectSnowAmount(page, '1');
+			await page.evaluate(() => window.scrollTo({ top: innerHeight, behavior: 'instant' }));
+			await expectSnowAmount(page, 1);
 
 			await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 			await expectColorScheme(page, 'light');
-			await expectSnowAmount(page, '1');
+			await expectSnowAmount(page, 1);
 			await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'false');
 			await expectSnowFrozen(page);
 
@@ -488,7 +526,7 @@ test.describe('system color scheme', () => {
 			await expect(page.locator('.snow-toggle')).toHaveAttribute('aria-pressed', 'true');
 			await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
 			await expectColorScheme(page, 'dark');
-			await expectSnowAmount(page, '0.25');
+			await expectSnowAmount(page, 0.25);
 			await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'false');
 			await expectSnowFrozen(page);
 			await expect(canvas).toHaveAttribute('data-theme-sentinel', 'preserved');
@@ -517,7 +555,7 @@ test('standalone HTML works from file:// offline without external scripts, fonts
 	await context.setOffline(true);
 	await page.goto(pathToFileURL(resolve('review/seorii-preview.html')).href);
 	await expectSnowReady(page);
-	await expectSnowAmount(page, '1');
+	await expectSnowAmount(page, 1);
 	await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0);
 	await expect(page.getByText('A FEW THINGS ABOUT ME')).toHaveCount(0);
 	await expect(page.getByText('A SMALL MARK, MY OWN.')).toHaveCount(0);
@@ -542,10 +580,10 @@ test('standalone HTML works from file:// offline without external scripts, fonts
 	await expectSnowFrozen(page);
 	await page.getByRole('button', { name: /Resume snow/ }).click();
 	await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'true');
-	await page.evaluate(() => window.scrollTo({ top: 1, behavior: 'instant' }));
-	await expectSnowAmount(page, '0.25');
+	await page.evaluate(() => window.scrollTo({ top: innerHeight, behavior: 'instant' }));
+	await expectSnowAmount(page, 0.25);
 	await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-	await expectSnowAmount(page, '1');
+	await expectSnowAmount(page, 1);
 	await page.getByRole('button', { name: '한국어', exact: true }).click();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
 	expect(externalRequests, 'A single-file review must not request any HTTP resources').toEqual([]);

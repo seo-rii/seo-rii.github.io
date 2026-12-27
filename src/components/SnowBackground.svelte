@@ -7,11 +7,16 @@
 	let { paused = false, theme = null }: { paused?: boolean; theme?: 'light' | 'dark' | null } =
 		$props();
 	let host: HTMLDivElement;
+	let viewport: HTMLDivElement;
 	let surface: HTMLDivElement;
 	let anchor: HTMLDivElement;
 	let api = $state.raw<InkSnowAPI | null>(null);
 	let reducedMotion = $state(false);
-	let snowAmount = $state(preset.settings.snowAmount);
+	const fullSnowAmount = preset.settings.snowAmount;
+	const readingSnowAmount = fullSnowAmount * 0.25;
+	const steps = 4;
+	let viewportHeight = 1;
+	let snowAmount = $state(fullSnowAmount);
 	let ready = $state(false);
 
 	function themeSettings(
@@ -32,11 +37,26 @@
 				};
 	}
 
+	function amountAtScroll() {
+		const progress = Math.max(0, Math.min(1, window.scrollY / viewportHeight));
+		const fraction = Math.floor(progress * steps) / steps;
+		return fullSnowAmount - (fullSnowAmount - readingSnowAmount) * fraction;
+	}
+
+	function updateAmount() {
+		if (!api || api.paused || paused || reducedMotion) return;
+		const nextAmount = amountAtScroll();
+		if (nextAmount === snowAmount) return;
+		snowAmount = nextAmount;
+		api.update({ snowAmount });
+	}
+
 	$effect(() => {
-		// Read both inputs even while manually paused. Synchronize the imperative
-		// renderer; this does not assign any Svelte state.
+		// Read both inputs even while manually paused.
 		const motionPreference = reducedMotion;
 		api?.setPaused(paused || motionPreference, { duration: motionPreference ? 0 : 400 });
+		// Reversing a pause mid-fade can resume without an engine pause event.
+		untrack(updateAmount);
 	});
 
 	$effect(() => {
@@ -48,8 +68,8 @@
 		// Keep the supplied preset intact; the engine changes particle count with
 		// its own fade instead of restarting the animation or fading the canvas.
 		const settings = preset.settings as InkSnowSettings;
-		const readingSnowAmount = settings.snowAmount * 0.25;
-		let atTop = window.scrollY <= 0;
+		// Cache the 100lvh drawing height so mobile toolbar changes leave the steps in place.
+		viewportHeight = viewport.getBoundingClientRect().height || 1;
 		let motionTimer = 0;
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const rootTheme = document.documentElement.dataset.theme;
@@ -59,7 +79,7 @@
 			(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 		reducedMotion = reduced.matches;
-		snowAmount = atTop ? settings.snowAmount : readingSnowAmount;
+		snowAmount = amountAtScroll();
 		const instance = mountInkSnow(host, {
 			settings: {
 				...settings,
@@ -80,9 +100,6 @@
 				surface.style.top = fixed ? '0px' : `${-padding}px`;
 				surface.style.bottom = fixed ? 'auto' : `${-padding}px`;
 			},
-			onPausedChange(held) {
-				if (!held) untrack(updateAmount);
-			},
 			paused: paused || reduced.matches,
 			controls: false,
 			scrollContainer: window
@@ -91,18 +108,6 @@
 		api = instance;
 		ready = true;
 
-		function updateAmount() {
-			const nextAtTop = window.scrollY <= 0;
-			atTop = nextAtTop;
-			const renderer = api;
-			// A held scene keeps its exact population across the top boundary.
-			// Resume applies the current target through the renderer's normal fade.
-			if (!renderer || renderer.paused || paused || reduced.matches) return;
-			const nextAmount = atTop ? settings.snowAmount : readingSnowAmount;
-			if (nextAmount === snowAmount) return;
-			snowAmount = nextAmount;
-			renderer.update({ snowAmount });
-		}
 		function updateMotionPreference() {
 			reducedMotion = reduced.matches;
 			// The engine also owns a media-query listener which changes its pause
@@ -130,6 +135,12 @@
 			if (!event.relatedTarget) stage?.dispatchEvent(new PointerEvent('pointerleave'));
 		}
 
+		const viewportObserver = new ResizeObserver(([entry]) => {
+			if (!entry.contentRect.height) return;
+			viewportHeight = entry.contentRect.height;
+			updateAmount();
+		});
+		viewportObserver.observe(viewport);
 		window.addEventListener('scroll', updateAmount, { passive: true });
 		window.addEventListener('pageshow', updateAmount);
 		window.addEventListener('pointermove', forwardPointer, { passive: true });
@@ -138,6 +149,7 @@
 
 		return () => {
 			window.clearTimeout(motionTimer);
+			viewportObserver.disconnect();
 			window.removeEventListener('scroll', updateAmount);
 			window.removeEventListener('pageshow', updateAmount);
 			window.removeEventListener('pointermove', forwardPointer);
@@ -159,7 +171,7 @@
 >
 	<div class="snow-anchor" bind:this={anchor}></div>
 	<div class="snow-surface" bind:this={surface}>
-		<div class="snow-viewport">
+		<div class="snow-viewport" bind:this={viewport}>
 			<div class="snow-host" bind:this={host}></div>
 		</div>
 	</div>

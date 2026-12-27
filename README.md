@@ -59,12 +59,14 @@ request links to the downloadable artifact in this directory.
   Individual snow depths and clouds keep their ordinary animated motion.
   `scrollBlur: 0` avoids expensive speed-dependent exposure while preserving
   the preset's normal falling-snow blur.
-- The top of the document uses the original `snowAmount: 1`. Any scroll below
-  the top reduces it to `0.25`; returning to the top restores it to `1`. The
-  renderer transitions particle count without restarting the scene. While snow
-  is paused (including reduced motion), its current density stays fixed across
-  this boundary. Resuming applies the density for the current scroll position
-  through the same fade.
+- Snow density starts at 100% and drops in four equal steps. At 25, 50, 75,
+  and 100lvh of scroll, the targets are 81.25%, 62.5%, 43.75%, and 25% of
+  the preset. Further scrolling keeps the 25% reading density. Scrolling
+  back up reverses the steps. The thresholds follow the large viewport
+  height so opening or closing a mobile toolbar leaves them in place.
+  The engine fades particles at each change. Pausing or enabling reduced
+  motion holds the current density until animation resumes at the target
+  for the current scroll position.
 - Natural falling snow re-enters through spaced, inward-moving routes when it
   leaves the view. This prevents depth changes from repeatedly bouncing the
   same particles between opposite edges and concentrating long-running inlets.

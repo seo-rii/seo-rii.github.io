@@ -84,16 +84,16 @@ for (const target of ['production', 'standalone'] as const) {
 	}) => {
 		await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
 		await openTarget(page, context, target);
-		// Freeze a reading-density scene before testing its palette transition.
+		// Freeze the halfway density step before testing its palette transition.
 		// A scene paused at the top intentionally keeps its full population.
-		await page.evaluate(() => scrollTo({ top: 1, behavior: 'instant' }));
-		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.25');
+		await page.evaluate(() => scrollTo({ top: innerHeight / 2, behavior: 'instant' }));
+		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.625');
 		await page.locator('.snow-toggle').dispatchEvent('click');
 		await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'false');
 		await page.locator('.snow-host canvas').evaluate((canvas) => {
 			canvas.setAttribute('data-crossfade-probe', 'preserved');
 		});
-		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.25');
+		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.625');
 		await page.locator('.theme-toggle').dispatchEvent('click');
 		await transitionReady(page);
 		await expect(page.locator('html')).toHaveAttribute('data-theme-transition', 'true');
@@ -141,13 +141,13 @@ for (const target of ['production', 'standalone'] as const) {
 		expect(samples.quarter.new).toBeLessThan(samples.threeQuarters.new);
 		await transitionsFinished(page);
 		await expectTheme(page, 'dark');
-		expect(await page.evaluate(() => scrollY)).toBe(1);
+		expect(await page.evaluate(() => scrollY)).toBe(page.viewportSize()!.height / 2);
 		await expect(page.locator('.snow-host canvas')).toHaveAttribute(
 			'data-crossfade-probe',
 			'preserved'
 		);
 		await expect(page.locator('.snow-host')).toHaveAttribute('data-running', 'false');
-		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.25');
+		await expect(page.locator('.snow-background')).toHaveAttribute('data-snow-amount', '0.625');
 	});
 }
 
