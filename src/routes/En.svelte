@@ -237,7 +237,7 @@
 				across the process tree without counting inherited parent totals twice.
 			</li>
 			<li>
-				It counts instructions at basic block entry and records bytes processed by <code
+				It counts instructions at basic block entry and records the byte counts requested by <code
 					>REP MOVS</code
 				>
 				and <code>REP STOS</code>, static upper bounds on block latency, and memory operand widths.
@@ -267,7 +267,8 @@
 				Runtime assets stay cached across visits. The framework-independent <code
 					>@wasm-idle/core</code
 				>
-				powers adapters for React, Vue, and Svelte and provides helpers for Node.js.
+				powers adapters for React, Vue, and Svelte. The <code>@wasm-idle/node</code> package provides
+				helpers for Node.js hosts.
 			</li>
 		</ul>
 	</article>

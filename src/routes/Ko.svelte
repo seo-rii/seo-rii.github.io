@@ -226,7 +226,7 @@
 			</li>
 			<li>
 				기본 블록에 진입할 때 명령어 수를 집계합니다. <code>REP MOVS</code>와
-				<code>REP STOS</code>가 처리한 바이트 수, 블록별 지연 시간의 정적 상한과 메모리 피연산자의
+				<code>REP STOS</code>가 요청한 바이트 수, 블록별 지연 시간의 정적 상한과 메모리 피연산자의
 				폭도 기록합니다.
 			</li>
 			<li>
@@ -253,7 +253,8 @@
 			</li>
 			<li>
 				런타임 파일을 캐싱해 다음 방문에도 재사용합니다. <code>@wasm-idle/core</code>를 기반으로
-				React, Vue, Svelte용 어댑터와 Node.js용 실행 도구를 제공합니다.
+				React, Vue, Svelte용 어댑터를 제공합니다. Node.js 환경을 위한 도구는
+				<code>@wasm-idle/node</code> 패키지에서 제공합니다.
 			</li>
 		</ul>
 	</article>
