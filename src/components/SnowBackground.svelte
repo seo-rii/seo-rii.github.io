@@ -126,6 +126,7 @@
 				new PointerEvent('pointermove', {
 					clientX: event.clientX,
 					clientY: event.clientY,
+					movementX: event.movementX,
 					pointerType: event.pointerType,
 					isPrimary: event.isPrimary
 				})
