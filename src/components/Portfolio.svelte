@@ -58,7 +58,6 @@
 	};
 	const links = [
 		{ name: 'GitHub', detail: '@seo-rii', href: 'https://github.com/seo-rii' },
-		{ name: 'Blog', detail: 'log.seorii.page', href: 'https://log.seorii.page' },
 		{ name: 'LinkedIn', detail: '/in/seorii', href: 'https://linkedin.com/in/seorii' },
 		{ name: 'Mail', detail: 'me@seorii.page', href: 'mailto:me@seorii.page' }
 	];
@@ -485,7 +484,7 @@
 	}
 	.social-links {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(3, 1fr);
 		border-top: 1px solid var(--line);
 		border-bottom: 1px solid var(--line);
 	}
@@ -675,15 +674,14 @@
 			padding: 18px 16px;
 			gap: 8px;
 		}
-		.social-links a:nth-child(2n + 1) {
+		.social-links a:last-child {
+			grid-column: 1 / -1;
 			padding-left: 0;
 			border-left: 0;
-		}
-		.social-links a:nth-child(2n) {
-			padding-right: 0;
-		}
-		.social-links a:nth-child(n + 3) {
 			border-top: 1px solid var(--line);
+		}
+		.social-links a:nth-child(2) {
+			padding-right: 0;
 		}
 		.social-name {
 			font-size: 12px;

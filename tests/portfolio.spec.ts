@@ -319,7 +319,7 @@ for (const width of [320, 390]) {
 				'Mobile profile links follow the introduction without a large empty gap'
 			).toBeLessThanOrEqual(100);
 			const links = page.locator('.social-links a');
-			await expect(links).toHaveCount(4);
+			await expect(links.locator('.social-name')).toHaveText([/GitHub/, /LinkedIn/, /Mail/]);
 			for (const link of await links.all()) {
 				await link.scrollIntoViewIfNeeded();
 				await expect(link).toBeInViewport();
